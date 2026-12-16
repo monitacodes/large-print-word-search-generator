@@ -7,14 +7,20 @@ an easy level where words only run across and down, never backwards.
 
 **Live demo:** https://monitacodes.github.io/large-print-word-search-generator/
 
+![Demo: choosing a theme and finding a word](screenshots/demo.gif)
+
+| Desktop | Mobile |
+| --- | --- |
+| ![Desktop view](screenshots/desktop.png) | ![Mobile view, Medium level](screenshots/mobile.png) |
+
 ## Features
 
 - Five themes (Garden, Faith, 1950s Nostalgia, Travel, Kitchen) or your
   own custom word list, with friendly validation messages.
 - Three levels: Easy 12x12 / 10 words / across and down only, Medium
   14x14 / 14 words / diagonals too, Hard 16x16 / 18 words / backwards too.
-- Play on screen: click the first and last letter of a word to mark it
-  found, with a progress count and a show/hide solution toggle.
+- Play on screen: click each letter of a word in order, or its first and
+  last letter, to mark it found, with a progress count and a show/hide solution toggle.
 - Print or save as PDF: two large-print pages, puzzle first, solution
   second, via a print stylesheet.
 - Accounts with hashed passwords and JWT login; save, reopen, and delete
