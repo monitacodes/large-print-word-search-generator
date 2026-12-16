@@ -47,7 +47,7 @@ export default function App() {
   const [customWords, setCustomWords] = useState('apple\nbanana\npear\ngrape\npeach\nmelon');
   const [puzzle, setPuzzle] = useState(null);
   const [found, setFound] = useState(() => new Set());
-  const [selected, setSelected] = useState(null); // first clicked cell {row, col}
+  const [selectedPath, setSelectedPath] = useState([]); // cells clicked so far, in order
   const [showSolution, setShowSolution] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -65,16 +65,18 @@ export default function App() {
   // generated here in the browser and saved on this device.
   const [mode, setMode] = useState(API_BASE ? 'api' : 'checking');
 
-  const generate = useCallback(async () => {
+  const generate = useCallback(async (overrides = {}) => {
+    const nextTheme = overrides.theme ?? theme;
+    const nextDifficulty = overrides.difficulty ?? difficulty;
     setBusy(true);
     setError('');
     setMessage('');
     try {
-      const payload = { difficulty };
-      if (theme === 'custom') {
+      const payload = { difficulty: nextDifficulty };
+      if (nextTheme === 'custom') {
         payload.customWords = customWords.split(/[\n,]+/).map((w) => w.trim()).filter(Boolean);
       } else {
-        payload.theme = theme;
+        payload.theme = nextTheme;
       }
       let next;
       if (mode === 'standalone') {
@@ -96,7 +98,7 @@ export default function App() {
       }
       setPuzzle(next);
       setFound(new Set());
-      setSelected(null);
+      setSelectedPath([]);
       setShowSolution(false);
     } catch (err) {
       setError(err.message);
@@ -152,45 +154,68 @@ export default function App() {
   function handleCellClick(row, col) {
     if (!puzzle) return;
     setMessage('');
-    if (!selected) {
-      setSelected({ row, col });
+    const cell = { row, col };
+    const same = (a, b) => a.row === b.row && a.col === b.col;
+    const placementCells = (placement) => Array.from({ length: placement.word.length }, (_, i) => ({
+      row: placement.row + placement.dr * i,
+      col: placement.col + placement.dc * i
+    }));
+    const matchesPath = (placement, path) => {
+      const cells = placementCells(placement);
+      if (cells.length !== path.length) return false;
+      const forward = cells.every((c, i) => same(c, path[i]));
+      const backward = cells.every((c, i) => same(c, path[path.length - 1 - i]));
+      return forward || backward;
+    };
+    const finishIfWord = (path) => {
+      const matched = puzzle.words.find((placement) => matchesPath(placement, path));
+      if (!matched) return false;
+      setSelectedPath([]);
+      if (found.has(matched.word)) {
+        setMessage('You already found ' + matched.word + '.');
+      } else {
+        const nextFound = new Set(found);
+        nextFound.add(matched.word);
+        setFound(nextFound);
+        setMessage(nextFound.size === puzzle.words.length
+          ? 'You found every word. Well done!'
+          : 'Nice, you found ' + matched.word + '!');
+      }
+      return true;
+    };
+    if (selectedPath.length === 0) {
+      setSelectedPath([cell]);
       return;
     }
-    if (selected.row === row && selected.col === col) {
-      setSelected(null);
+    const last = selectedPath[selectedPath.length - 1];
+    if (same(last, cell)) {
+      setSelectedPath(selectedPath.slice(0, -1));
       return;
     }
-    // Second click: does the line between the two clicks match a hidden word?
-    const dr = Math.sign(row - selected.row);
-    const dc = Math.sign(col - selected.col);
-    const length = Math.max(Math.abs(row - selected.row), Math.abs(col - selected.col)) + 1;
-    const straight = selected.row === row || selected.col === col ||
-      Math.abs(row - selected.row) === Math.abs(col - selected.col);
-    let matched = null;
-    if (straight) {
-      matched = puzzle.words.find((placement) => {
-        if (placement.word.length !== length) return false;
-        const endRow = placement.row + placement.dr * (length - 1);
-        const endCol = placement.col + placement.dc * (length - 1);
-        return (placement.row === selected.row && placement.col === selected.col &&
-                endRow === row && endCol === col) ||
-               (placement.row === row && placement.col === col &&
-                endRow === selected.row && endCol === selected.col);
-      });
+    if (selectedPath.length === 1) {
+      const start = selectedPath[0];
+      const length = Math.max(Math.abs(row - start.row), Math.abs(col - start.col)) + 1;
+      const straight = start.row === row || start.col === col ||
+        Math.abs(row - start.row) === Math.abs(col - start.col);
+      if (straight && length > 2) {
+        const dr = Math.sign(row - start.row);
+        const dc = Math.sign(col - start.col);
+        const line = Array.from({ length }, (_, i) => ({ row: start.row + dr * i, col: start.col + dc * i }));
+        if (finishIfWord(line)) return;
+      }
     }
-    setSelected(null);
-    if (matched && !found.has(matched.word)) {
-      const nextFound = new Set(found);
-      nextFound.add(matched.word);
-      setFound(nextFound);
-      setMessage(nextFound.size === puzzle.words.length
-        ? 'You found every word. Well done!'
-        : `You found ${matched.word}. ${puzzle.words.length - nextFound.size} to go.`);
-    } else if (matched) {
-      setMessage(`You already found ${matched.word}.`);
-    } else {
-      setMessage('That is not one of the hidden words. Try clicking the first and last letter of a word.');
+    const stepRow = row - last.row;
+    const stepCol = col - last.col;
+    const adjacent = Math.abs(stepRow) <= 1 && Math.abs(stepCol) <= 1 && (stepRow !== 0 || stepCol !== 0);
+    const sameDirection = selectedPath.length < 2 ||
+      (stepRow === last.row - selectedPath[selectedPath.length - 2].row &&
+       stepCol === last.col - selectedPath[selectedPath.length - 2].col);
+    if (adjacent && sameDirection && !selectedPath.some((c) => same(c, cell))) {
+      const nextPath = [...selectedPath, cell];
+      if (!finishIfWord(nextPath)) setSelectedPath(nextPath);
+      return;
     }
+    setSelectedPath([cell]);
   }
 
   async function handleAuth(event) {
@@ -256,7 +281,7 @@ export default function App() {
   function openSaved(saved) {
     setPuzzle(saved);
     setFound(new Set());
-    setSelected(null);
+    setSelectedPath([]);
     setShowSolution(false);
     setMessage(`Opened "${saved.title}".`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -284,7 +309,7 @@ export default function App() {
                 role="radio"
                 aria-checked={theme === option.key}
                 className={theme === option.key ? 'choice selected' : 'choice'}
-                onClick={() => setTheme(option.key)}
+                onClick={() => { setTheme(option.key); generate({ theme: option.key }); }}
               >
                 {option.label}
               </button>
@@ -312,7 +337,7 @@ export default function App() {
                 role="radio"
                 aria-checked={difficulty === option.key}
                 className={difficulty === option.key ? 'choice selected' : 'choice'}
-                onClick={() => setDifficulty(option.key)}
+                onClick={() => { setDifficulty(option.key); generate({ difficulty: option.key }); }}
               >
                 <span className="choice-title">{option.label}</span>
                 <span className="choice-detail">{option.detail}</span>
@@ -447,7 +472,7 @@ export default function App() {
                 <h2>{puzzle.title}</h2>
                 <p className="hint">
                   {puzzle.difficulty[0].toUpperCase() + puzzle.difficulty.slice(1)} level. Found {found.size} of {puzzle.words.length} words.
-                  Click the first and last letter of a word to mark it found.
+                  Click each letter of a word in order, or click its first and last letter.
                 </p>
               </div>
 
@@ -462,7 +487,7 @@ export default function App() {
                   const classes = ['cell'];
                   if (foundCells.has(key)) classes.push('found');
                   if (showSolution && solutionCells.has(key)) classes.push('solution');
-                  if (selected && selected.row === r && selected.col === c) classes.push('selected');
+                  if (selectedPath.some((cell) => cell.row === r && cell.col === c)) classes.push('selected');
                   return (
                     <button
                       key={key}
