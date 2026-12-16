@@ -121,10 +121,12 @@ button.danger { border-color: var(--error-ink); color: var(--error-ink); min-hei
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(var(--size), 1fr);
+  grid-template-columns: repeat(var(--size), minmax(0, 1fr));
   gap: 3px;
+  width: 100%;
   max-width: 720px;
   margin: 18px auto;
+  container-type: inline-size;
 }
 .cell {
   aspect-ratio: 1;
@@ -133,7 +135,10 @@ button.danger { border-color: var(--error-ink); color: var(--error-ink); min-hei
   border: 1px solid #c3ccd4;
   border-radius: 6px;
   background: #fff;
-  font-size: clamp(18px, 3.4vw, 30px);
+  font-size: clamp(11px, calc(100cqw / var(--size) * 0.58), 30px);
+  line-height: 1;
+  min-width: 0;
+  overflow: hidden;
   font-weight: 700;
   letter-spacing: 0.02em;
   display: flex;
@@ -205,4 +210,20 @@ button.danger { border-color: var(--error-ink); color: var(--error-ink); min-hei
     font-weight: 700;
     letter-spacing: 0.06em;
   }
+}
+
+/* ---------- Small screens: keep the whole grid on screen ---------- */
+@media (max-width: 600px) {
+  body { font-size: 18px; }
+  .page { padding: 14px 10px 36px; }
+  .site-header { margin-bottom: 18px; }
+  .site-header h1 { font-size: 34px; }
+  .subtitle { font-size: 19px; }
+  .panel { padding: 16px 12px; border-radius: 12px; }
+  .panel h2 { font-size: 24px; }
+  .grid { gap: 2px; margin: 12px auto; }
+  .cell { border-radius: 4px; }
+  .word-list { grid-template-columns: repeat(2, 1fr); font-size: 19px; gap: 6px 12px; }
+  .button-row button { flex: 1 1 100%; }
+  .saved-list li { flex-wrap: wrap; }
 }
